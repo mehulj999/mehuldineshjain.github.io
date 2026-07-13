@@ -142,7 +142,7 @@
       {
         title: "South Asian Women in Rare",
         desc: "Website for South Asian Women in Rare Podcast.",
-        link: "https://south-asian-women-in-rare.netlify.app/",
+        link: "https://southasianwomeninrare.org",
         // status: "live" -> green dot, "wip" -> yellow dot, omit -> no dot
         status: "live",
         tags: ["Healthcare", "Podcast", "Website Development"],
