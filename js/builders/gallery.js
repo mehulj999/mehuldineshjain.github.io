@@ -172,6 +172,18 @@
   // ── carousel lightbox ──────────────────────────────────────
   let lb = null; // singleton DOM
   const state = { media: [], index: 0, trigger: null };
+  const preloadSet = new Set();
+
+  function preloadNeighbors(media, idx) {
+    [-1, 1].forEach(function (d) {
+      const m = media[(idx + d + media.length) % media.length];
+      if (m && m.type === "image" && !preloadSet.has(m.src)) {
+        preloadSet.add(m.src);
+        const p = new Image();
+        p.src = m.src;
+      }
+    });
+  }
 
   function buildLightbox() {
     if (lb) return lb;
@@ -184,7 +196,9 @@
     });
     video.hidden = true;
     const caption = el("figcaption", { class: "lightbox-caption" });
-    const figure = el("figure", { class: "lightbox-figure" }, [img, video, caption]);
+    const spinner = el("div", { class: "lightbox-spinner", "aria-hidden": "true" });
+    spinner.hidden = true;
+    const figure = el("figure", { class: "lightbox-figure" }, [spinner, img, video, caption]);
     const prev = el("button", { class: "lightbox-nav lightbox-prev neu-flat", type: "button", "aria-label": "Previous photo", html: "‹" });
     const next = el("button", { class: "lightbox-nav lightbox-next neu-flat", type: "button", "aria-label": "Next photo", html: "›" });
     const close = el("button", { class: "lightbox-close neu-flat", type: "button", "aria-label": "Close gallery", html: "✕" });
@@ -217,7 +231,7 @@
       startX = null;
     });
 
-    lb = { overlay, dialog, img, video, caption, prev, next, dots };
+    lb = { overlay, dialog, img, video, caption, prev, next, dots, spinner };
     return lb;
   }
 
@@ -237,6 +251,9 @@
     const cur = media[state.index];
 
     if (cur.type === "video") {
+      lb.spinner.hidden = true;
+      lb.img.onload = null;
+      lb.img.onerror = null;
       lb.img.hidden = true;
       lb.img.removeAttribute("src");
       lb.video.hidden = false;
@@ -245,12 +262,33 @@
       else lb.video.removeAttribute("poster");
       lb.video.load();
     } else {
+      lb.img.onload = null;
+      lb.img.onerror = null;
       resetVideo();
+      lb.img.classList.remove("fade-in");
       lb.img.hidden = false;
       lb.img.src = cur.src;
       lb.img.alt = cur.caption || "Photo " + (state.index + 1) + " of " + media.length;
+      if (lb.img.complete && lb.img.naturalWidth > 0) {
+        lb.spinner.hidden = true;
+        void lb.img.offsetWidth;
+        lb.img.classList.add("fade-in");
+      } else {
+        lb.spinner.hidden = false;
+        lb.img.onload = function () {
+          lb.spinner.hidden = true;
+          void lb.img.offsetWidth;
+          lb.img.classList.add("fade-in");
+          lb.img.onload = null;
+        };
+        lb.img.onerror = function () {
+          lb.spinner.hidden = true;
+          lb.img.onerror = null;
+        };
+      }
     }
     lb.caption.textContent = cur.caption || "";
+    if (media.length > 1) preloadNeighbors(media, state.index);
 
     const multi = media.length > 1;
     lb.prev.hidden = !multi;
